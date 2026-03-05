@@ -1,0 +1,309 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  SUPERUSER
+  ADVISOR
+}
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+  RESTORE
+  LOGIN
+  LOGOUT
+}
+
+model User {
+  id          String   @id @default(uuid())
+  name        String
+  email       String   @unique
+  role        UserRole @default(ADVISOR)
+  officeId    String?
+  active      Boolean  @default(true)
+  password    String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  deletedAt   DateTime?
+
+  office      Office?  @relation(fields: [officeId], references: [id])
+  operations  Operation[]
+  tasks       Task[]
+  auditLogs   AuditLog[]
+
+  @@index([officeId])
+}
+
+model PasswordResetToken {
+  id        String   @id @default(uuid())
+  token     String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id])
+}
+
+model Office {
+  id        String   @id @default(uuid())
+  name      String
+  city      String
+  state     String
+  address   String
+  phone     String
+  status    String   @default("active")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  deletedAt DateTime?
+
+  users     User[]
+  clients   Client[]
+
+  @@index([status])
+}
+
+model Bank {
+  id        String   @id @default(uuid())
+  name      String
+  executive String
+  contact   String
+  notes     String?
+  status    String   @default("active")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  deletedAt DateTime?
+
+  products  BankProduct[]
+  operations Operation[]
+
+  @@index([status])
+}
+
+model BankProduct {
+  id          String   @id @default(uuid())
+  bankId      String
+  productType String
+  rules       String?
+  documents   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  deletedAt   DateTime?
+
+  bank        Bank     @relation(fields: [bankId], references: [id])
+
+  @@index([bankId])
+}
+
+model Client {
+  id                 String   @id @default(uuid())
+  name               String
+  phone              String
+  email              String
+  rfc                String
+  officeId           String?
+  primaryOperationId String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+  deletedAt          DateTime?
+
+  office             Office?  @relation(fields: [officeId], references: [id])
+  operations         Operation[]
+  primaryOperation   Operation? @relation("PrimaryOperation", fields: [primaryOperationId], references: [id])
+  tasks              Task[]
+  documents          Document[]
+  notes              Note[]
+
+  @@index([officeId])
+  @@index([name])
+  @@index([phone])
+  @@index([email])
+}
+
+model Operation {
+  id             String   @id @default(uuid())
+  folio          String   @unique
+  clientId       String
+  ownerUserId    String
+  bankId         String?
+  stage          Int      @default(1)
+  amount         Float
+  priority       String   @default("media")
+  estimatedSigningDate DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  deletedAt      DateTime?
+
+  client         Client   @relation(fields: [clientId], references: [id])
+  owner          User     @relation(fields: [ownerUserId], references: [id])
+  bank           Bank?    @relation(fields: [bankId], references: [id])
+  tasks          Task[]
+  documents      Document[]
+  notes          Note[]
+  checklistItems ChecklistItem[]
+  authorization  Authorization?
+  appraisal      Appraisal?
+  signing        Signing?
+  collection     Collection?
+
+  @@index([ownerUserId])
+  @@index([bankId])
+  @@index([stage])
+  @@index([estimatedSigningDate])
+  @@index([createdAt])
+}
+
+model Authorization {
+  id             String   @id @default(uuid())
+  operationId    String   @unique
+  expiresAt      DateTime
+  status         String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  deletedAt      DateTime?
+
+  operation      Operation @relation(fields: [operationId], references: [id])
+}
+
+model Appraisal {
+  id             String   @id @default(uuid())
+  operationId    String   @unique
+  slaDate        DateTime
+  deliveryDate   DateTime?
+  status         String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  deletedAt      DateTime?
+
+  operation      Operation @relation(fields: [operationId], references: [id])
+}
+
+model Signing {
+  id             String   @id @default(uuid())
+  operationId    String   @unique
+  signingDate    DateTime
+  notary         String?
+  status         String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  deletedAt      DateTime?
+
+  operation      Operation @relation(fields: [operationId], references: [id])
+}
+
+model Collection {
+  id             String   @id @default(uuid())
+  operationId    String   @unique
+  collectionDate DateTime?
+  status         String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  deletedAt      DateTime?
+
+  operation      Operation @relation(fields: [operationId], references: [id])
+}
+
+model Task {
+  id           String   @id @default(uuid())
+  title        String
+  status       String   @default("pendiente")
+  dueDate      DateTime?
+  priority     String   @default("media")
+  ownerUserId  String
+  clientId     String?
+  operationId  String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  deletedAt    DateTime?
+
+  owner        User     @relation(fields: [ownerUserId], references: [id])
+  client       Client?  @relation(fields: [clientId], references: [id])
+  operation    Operation? @relation(fields: [operationId], references: [id])
+
+  @@index([ownerUserId])
+  @@index([dueDate])
+}
+
+model ChecklistItem {
+  id           String   @id @default(uuid())
+  operationId  String
+  stage        Int
+  title        String
+  completed    Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  deletedAt    DateTime?
+
+  operation    Operation @relation(fields: [operationId], references: [id])
+
+  @@index([operationId])
+  @@index([stage])
+}
+
+model ChecklistTemplate {
+  id        String   @id @default(uuid())
+  bankId    String?
+  stage     Int
+  name      String
+  items     Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  deletedAt DateTime?
+
+  bank      Bank?    @relation(fields: [bankId], references: [id])
+
+  @@index([bankId])
+  @@index([stage])
+}
+
+model Note {
+  id          String   @id @default(uuid())
+  content     String
+  clientId    String?
+  operationId String?
+  authorId    String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  deletedAt   DateTime?
+
+  client      Client?  @relation(fields: [clientId], references: [id])
+  operation   Operation? @relation(fields: [operationId], references: [id])
+  author      User     @relation(fields: [authorId], references: [id])
+}
+
+model Document {
+  id          String   @id @default(uuid())
+  name        String
+  url         String
+  clientId    String?
+  operationId String?
+  uploadedBy  String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  deletedAt   DateTime?
+
+  client      Client?  @relation(fields: [clientId], references: [id])
+  operation   Operation? @relation(fields: [operationId], references: [id])
+  uploader    User     @relation(fields: [uploadedBy], references: [id])
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String
+  action    AuditAction
+  entity    String
+  entityId  String
+  summary   String
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id])
+
+  @@index([entity])
+  @@index([createdAt])
+}
