@@ -1,0 +1,32 @@
+version: "3.9"
+
+services:
+  db:
+    image: postgres:15
+    container_name: muttuo_postgres
+    environment:
+      POSTGRES_USER: muttuo
+      POSTGRES_PASSWORD: muttuo
+      POSTGRES_DB: muttuo_crm
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  app:
+    build: .
+    container_name: muttuo_app
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: postgresql://muttuo:muttuo@db:5432/muttuo_crm
+      NEXTAUTH_URL: http://localhost:3000
+      NEXTAUTH_SECRET: changeme
+      SUPERUSER_EMAIL: bernardo@muttuo.mx
+      SUPERUSER_PASSWORD: ChangeMe123!
+    depends_on:
+      - db
+    command: ["npm", "run", "dev"]
+
+volumes:
+  postgres_data:
